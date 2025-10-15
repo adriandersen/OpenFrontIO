@@ -101,11 +101,30 @@ export function createGrid(
   return grid;
 }
 
+export function calculateRectangleScore(rectangle: Rectangle): number {
+  const area = rectangle.width * rectangle.height;
+  if (area === 0) return 0;
+
+  // Calculate aspect ratio (always >= 1)
+  const aspectRatio =
+    Math.max(rectangle.width, rectangle.height) /
+    Math.min(rectangle.width, rectangle.height);
+
+  // Penalty factor: perfect square (ratio=1) gets no penalty
+  // Higher aspect ratios get increasingly penalized
+  // Using exponential decay to strongly favor squares
+  const squarenessFactor = Math.exp(-(aspectRatio - 1) / 2);
+
+  // Score is area weighted by how square the rectangle is
+  return area * squarenessFactor;
+}
+
 export function findLargestInscribedRectangle(grid: boolean[][]): Rectangle {
   const rows = grid[0].length;
   const cols = grid.length;
   const heights: number[] = new Array(cols).fill(0);
   let largestRect: Rectangle = { x: 0, y: 0, width: 0, height: 0 };
+  let bestScore = 0;
 
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
@@ -117,11 +136,10 @@ export function findLargestInscribedRectangle(grid: boolean[][]): Rectangle {
     }
 
     const rectForRow = largestRectangleInHistogram(heights);
+    const score = calculateRectangleScore(rectForRow);
 
-    if (
-      rectForRow.width * rectForRow.height >
-      largestRect.width * largestRect.height
-    ) {
+    if (score > bestScore) {
+      bestScore = score;
       largestRect = {
         x: rectForRow.x,
         y: row - rectForRow.height + 1,
@@ -136,7 +154,7 @@ export function findLargestInscribedRectangle(grid: boolean[][]): Rectangle {
 
 export function largestRectangleInHistogram(widths: number[]): Rectangle {
   const stack: number[] = [];
-  let maxArea = 0;
+  let bestScore = 0;
   let largestRect: Rectangle = { x: 0, y: 0, width: 0, height: 0 };
 
   for (let i = 0; i <= widths.length; i++) {
@@ -146,14 +164,17 @@ export function largestRectangleInHistogram(widths: number[]): Rectangle {
       const height = widths[stack.pop()!];
       const width = stack.length === 0 ? i : i - stack[stack.length - 1] - 1;
 
-      if (height * width > maxArea) {
-        maxArea = height * width;
-        largestRect = {
-          x: stack.length === 0 ? 0 : stack[stack.length - 1] + 1,
-          y: 0,
-          width: width,
-          height: height,
-        };
+      const rect = {
+        x: stack.length === 0 ? 0 : stack[stack.length - 1] + 1,
+        y: 0,
+        width: width,
+        height: height,
+      };
+      const score = calculateRectangleScore(rect);
+
+      if (score > bestScore) {
+        bestScore = score;
+        largestRect = rect;
       }
     }
 
